@@ -37,9 +37,9 @@ import kotlin.coroutines.resume
  */
 class InstagramFetcher(private val context: Context) {
 
-    class InstaException(message: String) : Exception(message)
+    class InstaException(message: String, val details: String? = null) : Exception(message)
 
-    private val userAgent: String by lazy { WebSettings.getDefaultUserAgent(context) }
+    private val userAgent: String by lazy { browserUserAgent(context) }
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -60,10 +60,14 @@ class InstagramFetcher(private val context: Context) {
                 ?: parseHtml(code, result.html) ?: parseEmbed(code, result.embed)
         }
         if (post != null) return post
+        val details = "logged in: ${isLoggedIn()} · page: ${result.page.take(80)}\n" +
+            "api: ${snippet(result.api)}\ngql: ${snippet(result.graphql)}\n" +
+            "html: ${result.html.length} chars · embed: ${result.embed.length} chars"
         throw InstaException(
             if (isLoggedIn()) "Couldn't find media in that post. It may be private, deleted, or a story."
             else "Instagram didn't share this post with a logged-out app. Tap \"Log in\" above " +
-                "(one time) and try again. Private accounts need you to follow them."
+                "(one time) and try again. Private accounts need you to follow them.",
+            details,
         )
     }
 
@@ -83,7 +87,9 @@ class InstagramFetcher(private val context: Context) {
 
     // ---------------------------------------------------------------- WebView lookup
 
-    private class Raw(val api: String, val graphql: String, val html: String, val embed: String)
+    private class Raw(val api: String, val graphql: String, val html: String, val embed: String, val page: String)
+
+    private fun snippet(t: String) = if (t.isBlank()) "(empty)" else t.replace(Regex("\\s+"), " ").take(140)
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     private suspend fun runInWebView(code: String, mediaId: String): Raw =
@@ -102,6 +108,7 @@ class InstagramFetcher(private val context: Context) {
 
             web.settings.javaScriptEnabled = true
             web.settings.domStorageEnabled = true
+            web.settings.userAgentString = userAgent
             web.settings.blockNetworkImage = true
             web.settings.mediaPlaybackRequiresUserGesture = true
             CookieManager.getInstance().setAcceptCookie(true)
@@ -109,8 +116,8 @@ class InstagramFetcher(private val context: Context) {
 
             web.addJavascriptInterface(object {
                 @JavascriptInterface
-                fun done(api: String?, graphql: String?, html: String?, embed: String?) =
-                    finish(Raw(api.orEmpty(), graphql.orEmpty(), html.orEmpty(), embed.orEmpty()))
+                fun done(api: String?, graphql: String?, html: String?, embed: String?, page: String?) =
+                    finish(Raw(api.orEmpty(), graphql.orEmpty(), html.orEmpty(), embed.orEmpty(), page.orEmpty()))
             }, "MediastoreBridge")
 
             val runScript = Runnable {
@@ -120,6 +127,9 @@ class InstagramFetcher(private val context: Context) {
             }
 
             web.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
+                    !request.url.scheme.orEmpty().startsWith("http")
+
                 override fun onPageFinished(view: WebView, url: String) {
                     if (url.contains("instagram.com")) main.postDelayed(runScript, 300)
                 }
@@ -164,7 +174,7 @@ class InstagramFetcher(private val context: Context) {
           if (api.indexOf('"items"') < 0 && gql.indexOf('if_not_gated_logged_out":{') < 0 && html.indexOf('if_not_gated_logged_out') < 0) {
             embed = await text(fetch('/p/$code/embed/captioned/', { credentials: 'include' }));
           }
-          B.done(api, gql, html, embed);
+          B.done(api, gql, html, embed, location.href);
         })();
     """.trimIndent()
 
@@ -308,6 +318,15 @@ class InstagramFetcher(private val context: Context) {
             for (ch in c) n = n.multiply(b).add(BigInteger.valueOf(ALPHABET.indexOf(ch).toLong()))
             return n.toString()
         }
+
+        /**
+         * The WebView's own user agent minus the "; wv" / "Version/4.0" markers, so Instagram
+         * treats it like regular Chrome instead of an embedded browser (which it may refuse).
+         */
+        fun browserUserAgent(context: Context): String =
+            WebSettings.getDefaultUserAgent(context)
+                .replace("; wv)", ")")
+                .replace(Regex(" Version/\\d+(\\.\\d+)*"), "")
 
         fun isLoggedIn(): Boolean =
             CookieManager.getInstance().getCookie("https://www.instagram.com")?.contains("sessionid=") == true

@@ -2,6 +2,9 @@
 
 package com.mediastore.app.ui.screens
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,17 +49,20 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.mediastore.app.InstagramLoginActivity
 import com.mediastore.app.MainViewModel
 import com.mediastore.app.data.RemoteMedia
 import com.mediastore.app.ui.GradientButton
@@ -139,6 +145,14 @@ fun InstagramScreen(vm: MainViewModel) {
                         Spacer(Modifier.width(12.dp))
                         Text(error, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
                     }
+                    vm.instaErrorDetails?.let { d ->
+                        Text(
+                            d,
+                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        )
+                    }
                     if (!vm.instaLoggedIn) {
                         TextButton(
                             onClick = { vm.showInstaLogin = true },
@@ -188,7 +202,13 @@ fun InstagramScreen(vm: MainViewModel) {
         }
     }
 
-    if (vm.showInstaLogin) InstagramLoginDialog(onDone = vm::onInstaLoginFinished)
+    val loginLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        vm.onInstaLoginFinished()
+    }
+    val context = LocalContext.current
+    LaunchedEffect(vm.showInstaLogin) {
+        if (vm.showInstaLogin) loginLauncher.launch(Intent(context, InstagramLoginActivity::class.java))
+    }
 }
 
 @Composable

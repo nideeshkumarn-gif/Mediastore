@@ -54,6 +54,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var instaError by mutableStateOf<String?>(null)
         private set
+    var instaErrorDetails by mutableStateOf<String?>(null)
+        private set
     var downloading by mutableStateOf<Set<String>>(emptySet())
         private set
     var downloaded by mutableStateOf<Set<String>>(emptySet())
@@ -136,16 +138,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             instaLoading = true
             instaError = null
+            instaErrorDetails = null
             instaPost = null
             runCatching { insta.fetch(link) }
                 .onSuccess { instaPost = it }
-                .onFailure { instaError = it.message ?: "Something went wrong" }
+                .onFailure {
+                    instaError = it.message ?: "Something went wrong"
+                    instaErrorDetails = (it as? InstagramFetcher.InstaException)?.details
+                }
             instaLoading = false
         }
     }
 
     fun clearInsta() {
-        instaLink = ""; instaPost = null; instaError = null
+        instaLink = ""; instaPost = null; instaError = null; instaErrorDetails = null
     }
 
     fun onInstaLoginFinished() {
