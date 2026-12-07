@@ -48,7 +48,7 @@ fun PreviewDialog(
     onDelete: (() -> Unit)?,
 ) {
     val context = LocalContext.current
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             if (item.isVideo) {
                 AndroidView(
