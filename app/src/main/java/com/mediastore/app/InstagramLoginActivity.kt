@@ -52,7 +52,7 @@ import com.mediastore.app.ui.theme.MediastoreTheme
  */
 class InstagramLoginActivity : ComponentActivity() {
 
-    private var progress by mutableIntStateOf(0)
+    private var loadProgress by mutableIntStateOf(0)
     private var loadError by mutableStateOf<String?>(null)
     private var webView: WebView? = null
 
@@ -73,7 +73,7 @@ class InstagramLoginActivity : ComponentActivity() {
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
             webChromeClient = object : WebChromeClient() {
-                override fun onProgressChanged(view: WebView, newProgress: Int) { this@InstagramLoginActivity.progress = newProgress }
+                override fun onProgressChanged(view: WebView, newProgress: Int) { loadProgress = newProgress }
             }
             webViewClient = object : WebViewClient() {
                 // Ignore app links like intent:// or instagram:// that would show an error page.
@@ -122,8 +122,8 @@ class InstagramLoginActivity : ComponentActivity() {
                             )
                         }
                     }
-                    if (progress in 1..99) LinearProgressIndicator(
-                        progress = { progress / 100f }, modifier = Modifier.fillMaxWidth(),
+                    if (loadProgress in 1..99) LinearProgressIndicator(
+                        progress = { loadProgress / 100f }, modifier = Modifier.fillMaxWidth(),
                     )
                     Box(Modifier.fillMaxSize()) {
                         AndroidView(factory = { web }, modifier = Modifier.fillMaxSize())
