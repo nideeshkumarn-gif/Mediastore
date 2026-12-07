@@ -27,11 +27,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,6 +56,9 @@ class InstagramLoginActivity : ComponentActivity() {
 
     private var loadProgress by mutableIntStateOf(0)
     private var loadError by mutableStateOf<String?>(null)
+    private var currentUrl by mutableStateOf("")
+    private var pageTitle by mutableStateOf("")
+    private var lastConsole by mutableStateOf("")
     private var webView: WebView? = null
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -69,11 +74,19 @@ class InstagramLoginActivity : ComponentActivity() {
             settings.useWideViewPort = true
             settings.javaScriptCanOpenWindowsAutomatically = true
             settings.userAgentString = InstagramFetcher.browserUserAgent(context)
+            InstagramFetcher.hideAppIdentity(this)
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) { loadProgress = newProgress }
+                override fun onReceivedTitle(view: WebView, title: String?) { pageTitle = title.orEmpty() }
+                override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                    if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                        lastConsole = message.message().take(160)
+                    }
+                    return true
+                }
             }
             webViewClient = object : WebViewClient() {
                 // Ignore app links like intent:// or instagram:// that would show an error page.
@@ -82,9 +95,11 @@ class InstagramLoginActivity : ComponentActivity() {
 
                 override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                     loadError = null
+                    currentUrl = url
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
+                    currentUrl = url
                     CookieManager.getInstance().flush()
                     if (InstagramFetcher.isLoggedIn() && !url.contains("/accounts/login")) {
                         setResult(Activity.RESULT_OK)
@@ -94,6 +109,10 @@ class InstagramLoginActivity : ComponentActivity() {
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     if (request.isForMainFrame) loadError = "${error.description} (${error.errorCode})"
+                }
+
+                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                    if (request.isForMainFrame) loadError = "Instagram answered HTTP ${response.statusCode}"
                 }
             }
         }
@@ -107,9 +126,9 @@ class InstagramLoginActivity : ComponentActivity() {
 
         setContent {
             MediastoreTheme {
+                Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-                        .systemBarsPadding().imePadding(),
+                    Modifier.fillMaxSize().systemBarsPadding().imePadding(),
                 ) {
                     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { finish() }) { Icon(Icons.Rounded.Close, "Close") }
@@ -121,7 +140,15 @@ class InstagramLoginActivity : ComponentActivity() {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        IconButton(onClick = { web.reload() }) { Icon(Icons.Rounded.Refresh, "Reload") }
                     }
+                    Text(
+                        "${loadProgress}% · ${currentUrl.removePrefix("https://www.instagram.com")} · ${pageTitle.take(40)}" +
+                            (if (lastConsole.isNotEmpty()) "\nJS: $lastConsole" else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                    )
                     if (loadProgress in 1..99) LinearProgressIndicator(
                         progress = { loadProgress / 100f }, modifier = Modifier.fillMaxWidth(),
                     )
@@ -141,6 +168,7 @@ class InstagramLoginActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
                 }
             }
         }

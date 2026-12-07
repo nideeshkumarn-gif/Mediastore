@@ -109,6 +109,7 @@ class InstagramFetcher(private val context: Context) {
             web.settings.javaScriptEnabled = true
             web.settings.domStorageEnabled = true
             web.settings.userAgentString = userAgent
+            hideAppIdentity(web)
             web.settings.blockNetworkImage = true
             web.settings.mediaPlaybackRequiresUserGesture = true
             CookieManager.getInstance().setAcceptCookie(true)
@@ -327,6 +328,16 @@ class InstagramFetcher(private val context: Context) {
             WebSettings.getDefaultUserAgent(context)
                 .replace("; wv)", ")")
                 .replace(Regex(" Version/\\d+(\\.\\d+)*"), "")
+
+        /**
+         * Android WebView adds "X-Requested-With: <app package>" to every request, which lets
+         * sites treat it as an embedded browser. Turn that off where the WebView supports it.
+         */
+        fun hideAppIdentity(web: WebView) {
+            if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                androidx.webkit.WebSettingsCompat.setRequestedWithHeaderOriginAllowList(web.settings, emptySet())
+            }
+        }
 
         fun isLoggedIn(): Boolean =
             CookieManager.getInstance().getCookie("https://www.instagram.com")?.contains("sessionid=") == true

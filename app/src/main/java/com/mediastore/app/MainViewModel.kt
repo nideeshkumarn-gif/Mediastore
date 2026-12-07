@@ -14,9 +14,11 @@ import com.mediastore.app.data.MediaSaver
 import com.mediastore.app.data.RemoteMedia
 import com.mediastore.app.data.StatusRepository
 import com.mediastore.app.data.WhatsAppApp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class MediaFilter(val label: String) { ALL("All"), PHOTOS("Photos"), VIDEOS("Videos") }
 
@@ -105,7 +107,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching { saver.saveFromUri(item.uri, item.name, item.isVideo) }
                 .onSuccess { notify(if (item.isVideo) "Video saved to gallery" else "Photo saved to gallery"); refreshSaved() }
-                .onFailure { notify("Save failed: ${it.message}") }
+                .onFailure { notify("Save failed: ${it.message ?: it.javaClass.simpleName}") }
         }
     }
 
@@ -177,9 +179,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val index = post.media.indexOf(media) + 1
             val ext = if (media.isVideo) "mp4" else "jpg"
             val name = "insta_${post.shortcode}_$index.$ext"
-            runCatching { saver.saveFromStream(insta.open(media.url), name, media.isVideo) }
+            runCatching { withContext(Dispatchers.IO) { saver.saveFromStream(insta.open(media.url), name, media.isVideo) } }
                 .onSuccess { downloaded = downloaded + media.url; notify("Saved to gallery"); refreshSaved() }
-                .onFailure { notify("Download failed: ${it.message}") }
+                .onFailure { notify("Download failed: ${it.message ?: it.javaClass.simpleName}") }
             downloading = downloading - media.url
         }
     }
