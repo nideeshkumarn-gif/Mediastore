@@ -7,6 +7,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -97,38 +101,45 @@ private fun App(vm: MainViewModel, openInsta: Boolean, onInstaOpened: () -> Unit
     // Pick up new statuses when coming back from WhatsApp.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshStatuses(); vm.refreshSaved() }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t.ordinal,
-                        onClick = { tab = t.ordinal },
-                        icon = { Icon(t.icon, null) },
-                        label = { Text(t.label) },
-                    )
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    Tab.entries.forEach { t ->
+                        NavigationBarItem(
+                            selected = tab == t.ordinal,
+                            onClick = { tab = t.ordinal },
+                            icon = { Icon(t.icon, null) },
+                            label = { Text(t.label) },
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            Box(Modifier.padding(padding)) {
+                when (Tab.entries[tab]) {
+                    Tab.STATUS -> StatusScreen(vm) { preview = it to Tab.STATUS }
+                    Tab.INSTA -> InstagramScreen(vm)
+                    Tab.SAVED -> SavedScreen(vm) { preview = it to Tab.SAVED }
                 }
             }
-        },
-    ) { padding ->
-        Box(Modifier.padding(padding)) {
-            when (Tab.entries[tab]) {
-                Tab.STATUS -> StatusScreen(vm) { preview = it to Tab.STATUS }
-                Tab.INSTA -> InstagramScreen(vm)
-                Tab.SAVED -> SavedScreen(vm) { preview = it to Tab.SAVED }
-            }
         }
-    }
 
-    preview?.let { (item, from) ->
-        PreviewDialog(
-            item = item,
-            saved = item.name in vm.savedNames,
-            onDismiss = { preview = null },
-            onSave = if (from == Tab.STATUS) ({ vm.saveStatus(item) }) else null,
-            onDelete = if (from == Tab.SAVED) ({ vm.deleteSaved(item); preview = null }) else null,
+        preview?.let { (item, from) ->
+            PreviewDialog(
+                item = item,
+                saved = item.name in vm.savedNames,
+                onDismiss = { preview = null },
+                onSave = if (from == Tab.STATUS) ({ vm.saveStatus(item) }) else null,
+                onDelete = if (from == Tab.SAVED) ({ vm.deleteSaved(item); preview = null }) else null,
+            )
+        }
+
+        // Above both the tabs and the preview, clear of the bottom bar.
+        SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp),
         )
     }
 }

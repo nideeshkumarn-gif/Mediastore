@@ -33,8 +33,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.input.pointer.pointerInput
 import coil.compose.AsyncImage
 import com.mediastore.app.data.MediaItem
 
@@ -48,8 +51,13 @@ fun PreviewDialog(
     onDelete: (() -> Unit)?,
 ) {
     val context = LocalContext.current
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+    BackHandler(onBack = onDismiss)
+    // Drawn as a full-screen layer in the activity (not a Dialog), so system bar insets apply.
+    run {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black)
+                .pointerInput(Unit) { detectTapGestures { } },
+        ) {
             if (item.isVideo) {
                 AndroidView(
                     factory = { ctx ->
@@ -68,7 +76,7 @@ fun PreviewDialog(
                 AsyncImage(item.uri, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
 
-            IconButton(onClick = onDismiss, modifier = Modifier.systemBarsPadding().padding(8.dp)) {
+            IconButton(onClick = onDismiss, modifier = Modifier.statusBarsPadding().padding(8.dp)) {
                 Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White)
             }
 
@@ -77,8 +85,8 @@ fun PreviewDialog(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f))))
-                    .systemBarsPadding()
-                    .padding(16.dp),
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             ) {
                 FilledTonalButton(onClick = {
