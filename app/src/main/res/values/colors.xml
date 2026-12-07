@@ -1,0 +1,5 @@
+<resources>
+    <color name="splash_bg">#FFFBF8FF</color>
+    <color name="ic_bg_start">#FF7C4DFF</color>
+    <color name="ic_bg_end">#FFFF4F81</color>
+</resources>
