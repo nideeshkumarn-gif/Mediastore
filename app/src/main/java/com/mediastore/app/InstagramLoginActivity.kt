@@ -73,7 +73,7 @@ class InstagramLoginActivity : ComponentActivity() {
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
             webChromeClient = object : WebChromeClient() {
-                override fun onProgressChanged(view: WebView, newProgress: Int) { progress = newProgress }
+                override fun onProgressChanged(view: WebView, newProgress: Int) { this@InstagramLoginActivity.progress = newProgress }
             }
             webViewClient = object : WebViewClient() {
                 // Ignore app links like intent:// or instagram:// that would show an error page.
